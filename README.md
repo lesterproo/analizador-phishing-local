@@ -14,7 +14,7 @@ Las siguientes capturas muestran la interfaz, el flujo de automatización y los 
 
 ### Formulario de análisis
 
-Interfaz utilizada para recibir los correos electrónicos en formato `.eml`.
+Interfaz utilizada para recibir correos electrónicos en formato `.eml`.
 
 ![Formulario de análisis](documentacion/capturas/formulario_inicio.png)
 
@@ -250,19 +250,31 @@ docker compose ps
 
 ### 5. Comprobar la API
 
+El endpoint de salud está disponible localmente en:
+
+`http://127.0.0.1:8000/salud`
+
+Para consultar su respuesta:
+
 ```bash
 curl http://127.0.0.1:8000/salud
 ```
 
-Documentación interactiva de FastAPI:
+### 6. Documentación interactiva de FastAPI
 
-http://127.0.0.1:8000/docs
+FastAPI genera automáticamente una interfaz Swagger UI para explorar y probar los endpoints.
 
-### 6. Importar el workflow de n8n
+Está disponible únicamente en el equipo donde se ejecuta el proyecto:
 
-Accede a la interfaz local:
+`http://127.0.0.1:8000/docs`
 
-http://127.0.0.1:5678
+No es un sitio web público ni un enlace accesible desde GitHub.
+
+### 7. Acceder a n8n e importar el workflow
+
+La interfaz de n8n está disponible localmente en:
+
+`http://127.0.0.1:5678`
 
 Importa el archivo:
 
@@ -270,7 +282,7 @@ Importa el archivo:
 
 Comprueba las conexiones entre los nodos, guarda y activa el workflow. Para el uso normal utiliza la Production URL local del formulario y no la Test URL.
 
-La configuración utiliza direcciones locales para conectar n8n con FastAPI y Ollama. Consulta la documentación para conocer los detalles de configuración.
+La configuración utiliza direcciones locales para conectar n8n con FastAPI y Ollama. Consulta las guías de instalación y configuración para conocer los detalles.
 
 ## API REST
 
@@ -292,7 +304,7 @@ La batería registrada durante el desarrollo comprende 14 pruebas:
 - 9 pruebas del lector de correos.
 - 5 pruebas de integración de la API.
 
-Las pruebas de integración necesitan que la API esté disponible en `127.0.0.1:8000`.
+Las pruebas de integración necesitan que la API esté disponible localmente en `127.0.0.1:8000`.
 
 Para ejecutarlas utilizando la misma versión de Python de la imagen del proyecto:
 
