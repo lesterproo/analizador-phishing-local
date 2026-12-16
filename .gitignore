@@ -1,0 +1,38 @@
+# Variables y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Registros, bases de datos y respaldos
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.tar
+*.tar.gz
+*.bak
+backups/
+respaldos/
+volumen_n8n/
+
+# Datos y correos privados (mantener las muestras sintéticas en ejemplos_de_correo)
+correos_privados/
+datos_privados/
+resultados_privados/
+
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

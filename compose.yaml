@@ -1,0 +1,57 @@
+name: analizador-phishing-local
+
+services:
+
+  analizador:
+    image: analizador-phishing-local:0.1.0
+
+    build:
+      context: .
+      dockerfile: analizador/Dockerfile
+
+    container_name: analizador-phishing-api
+
+    restart: "no"
+    init: true
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    pids_limit: 100
+    mem_limit: 256m
+
+  n8n:
+    image: n8nio/n8n@sha256:20463bad8ef47097b348600b0fdad221b45776ef355e490b4c12af74ced90e2d
+
+    container_name: analizador-phishing-n8n
+
+    network_mode: host
+
+    restart: "no"
+
+
+    environment:
+      N8N_LISTEN_ADDRESS: "127.0.0.1"
+
+    volumes:
+      - datos_n8n:/home/node/.n8n
+
+    depends_on:
+      analizador:
+        condition: service_healthy
+
+volumes:
+  datos_n8n:
+    external: true
+    name: n8n_data

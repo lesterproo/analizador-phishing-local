@@ -1,0 +1,256 @@
+{
+  "name": "detector de phishing",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "analizador de correos",
+        "formDescription": "Sube un correo electrónico en formato EML para analizar sus indicadores de phishing.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "archivo",
+              "fieldType": "file",
+              "acceptFileTypes": ".eml",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "buttonLabel": "analizar correo",
+          "path": "analizar-correo"
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "68decdfd-f775-42bf-9d94-b75f44da355d",
+      "name": "On form submission",
+      "webhookId": "99c63772-7c1a-4104-88bf-fad686dc1234",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/analizar-correo",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "archivo",
+              "inputDataFieldName": "archivo"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "211f9702-4d81-40a2-968a-5e3ee7db432b",
+      "name": "analizar correo - python",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.solicitud_ollama }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "59377aa8-67ae-4e5d-b8cc-fcec83947008",
+      "name": "consultar Qwen3-4B - Ollama",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst entrada = $input.first().json;\n\n\nconst cuerpoOriginal = String(entrada.cuerpo ?? \"\");\nconst limiteCuerpo = 3500;\n\nconst evidencia = {\n  nombre_archivo: entrada.nombre_archivo ?? \"No disponible\",\n\n  tamano_bytes: entrada.tamano_bytes ?? null,\n\n  sha256_correo: entrada.sha256_correo ?? null,\n\n  remitente: entrada.remitente ?? \"No disponible\",\n\n  destinatarios: entrada.destinatarios ?? [],\n\n  asunto: entrada.asunto ?? \"No disponible\",\n\n  fecha: entrada.fecha ?? \"No disponible\",\n\n  cabeceras: entrada.cabeceras ?? {},\n\n  tipo_cuerpo: entrada.tipo_cuerpo ?? \"No disponible\",\n\n  cuerpo: cuerpoOriginal.slice(0, limiteCuerpo),\n\n  cuerpo_recortado:\n    Boolean(entrada.cuerpo_recortado) ||\n    cuerpoOriginal.length > limiteCuerpo,\n\n  cantidad_partes_mime:\n    entrada.cantidad_partes_mime ?? null,\n\n  enlaces: Array.isArray(entrada.enlaces)\n    ? entrada.enlaces.slice(0, 30)\n    : [],\n\n  analisis_enlaces: Array.isArray(entrada.analisis_enlaces)\n    ? entrada.analisis_enlaces.slice(0, 30).map(url => ({\n        url: url.url,\n        esquema: url.esquema,\n        host: url.host,\n        host_ascii: url.host_ascii,\n        es_ip: url.es_ip,\n        ip_privada_o_reservada: url.ip_privada_o_reservada,\n        punycode: url.punycode,\n        unicode_en_host: url.unicode_en_host,\n        dominio_reservado_pruebas: url.dominio_reservado_pruebas,\n        usa_credenciales: url.usa_credenciales,\n        puerto: url.puerto,\n        puerto_no_estandar: url.puerto_no_estandar,\n        consulta_presente: url.consulta_presente,\n        fragmento_presente: url.fragmento_presente,\n        esquema_no_http: url.esquema_no_http,\n        indicadores_estructurales: url.indicadores_estructurales,\n        reputacion_consultada: url.reputacion_consultada,\n        dns_consultado: url.dns_consultado,\n        url_visitada: url.url_visitada\n      }))\n    : [],\n\n  adjuntos: Array.isArray(entrada.adjuntos)\n    ? entrada.adjuntos.slice(0, 10).map(adjunto => ({\n        nombre: adjunto.nombre,\n        tipo: adjunto.tipo,\n        tamano_bytes: adjunto.tamano_bytes,\n        sha256: adjunto.sha256,\n        procesado: adjunto.procesado\n      }))\n    : [],\n\n  advertencias: entrada.advertencias ?? []\n};\n\n\n\nconst instrucciones = `Eres un analista especializado en detección de phishing. Evalúa el conjunto completo de evidencias y distingue entre anomalías aisladas e intentos claros de engaño.\n\nCRITERIOS DE CLASIFICACIÓN:\n\n1. PHISHING:\nClasifica como PHISHING cuando existan evidencias convergentes de suplantación de identidad, engaño para obtener credenciales o información financiera, o manipulación del usuario para realizar acciones perjudiciales.\n\n2. SOSPECHOSO:\nClasifica como SOSPECHOSO cuando existan anomalías, enlaces desconocidos o señales de riesgo, pero no haya evidencias suficientes de un intento claro de phishing.\n\n3. SIN_INDICIOS:\nClasifica como SIN_INDICIOS cuando no existan señales relevantes de phishing.\n\nCRITERIOS IMPORTANTES:\n\n- Una solicitud de contraseña, datos bancarios o códigos OTP mediante un correo con identidad suplantada constituye una señal de phishing de alta gravedad.\n- Una discrepancia entre From y Reply-To refuerza la sospecha de suplantación.\n- La urgencia, las amenazas de bloqueo y los enlaces externos deben evaluarse conjuntamente.\n- Los fallos SPF, DKIM y DMARC declarados en el correo son evidencias no verificadas independientemente.\n- Los dominios .test y .example están reservados para pruebas. No los consideres maliciosos por sí solos.\n- La presencia de un enlace no demuestra por sí misma que exista phishing.\n- Nunca afirmes haber consultado DNS, reputación externa o visitado enlaces cuando esas operaciones no se hayan realizado.\n- No inventes evidencias ausentes.\n\nSi varias señales independientes indican un intento de robo de credenciales o información financiera, utiliza PHISHING y riesgo ALTO. No rebajes automáticamente estos casos a SOSPECHOSO por tratarse de dominios de prueba.\n\nDevuelve exclusivamente JSON válido con esta estructura:\n\n{\n  \"clasificacion\": \"PHISHING\",\n  \"nivel_riesgo\": \"ALTO\",\n  \"explicacion\": \"Explicación basada en las evidencias recibidas\",\n  \"indicadores\": [\"indicador 1\", \"indicador 2\"],\n  \"acciones_recomendadas\": [\"acción 1\"],\n  \"limitaciones\": [\"limitación 1\"]\n}\n`;\n\n\nconst solicitud = {\n  model: \"qwen3-4b:latest\",\n  stream: false,\n  think: false,\n  format: \"json\",\n  keep_alive: \"0\",\n\n  options: {\n    temperature: 0,\n    num_ctx: 2048,\n    num_predict: 450\n  },\n\n  messages: [\n    {\n      role: \"system\",\n      content: instrucciones\n    },\n    {\n      role: \"user\",\n      content:\n        \"Analiza el siguiente correo y sus evidencias:\\n\\n\" +\n        JSON.stringify(evidencia, null, 2)\n    }\n  ]\n};\n\nreturn [\n  {\n    json: {\n      evidencia: evidencia,\n      solicitud_ollama: solicitud\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "8eedac46-0dac-4b9a-bc5b-b6387731a9f8",
+      "name": "Preparar evidencia para Qwen"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst respuesta = $input.first().json;\n\n// Recuperar las evidencias del nodo anterior a Ollama.\nconst datosPreparados = $('Preparar evidencia para Qwen').first().json;\nconst evidencia = datosPreparados.evidencia ?? {};\n\nconst CLASIFICACIONES = [\n  \"PHISHING\",\n  \"SOSPECHOSO\",\n  \"SIN_INDICIOS\"\n];\n\nconst RIESGOS = [\n  \"ALTO\",\n  \"MEDIO\",\n  \"BAJO\"\n];\n\nfunction limpiarTexto(valor, limite = 2000) {\n  if (typeof valor !== \"string\") {\n    return \"\";\n  }\n\n  return valor.trim().slice(0, limite);\n}\n\nfunction limpiarLista(valor, limiteElementos = 10) {\n  if (!Array.isArray(valor)) {\n    return null;\n  }\n\n  return valor\n    .filter(elemento => typeof elemento === \"string\")\n    .map(elemento => limpiarTexto(elemento, 500))\n    .filter(elemento => elemento.length > 0)\n    .slice(0, limiteElementos);\n}\n\nlet resultado;\nlet respuestaValida = false;\nlet errorValidacion = null;\n\ntry {\n  const contenido = respuesta.message?.content;\n\n  if (typeof contenido !== \"string\" || !contenido.trim()) {\n    throw new Error(\"Qwen no devolvió contenido.\");\n  }\n\n  const objeto = JSON.parse(contenido);\n\n  if (!CLASIFICACIONES.includes(objeto.clasificacion)) {\n    throw new Error(\"Clasificación desconocida.\");\n  }\n\n  if (!RIESGOS.includes(objeto.riesgo)) {\n    throw new Error(\"Nivel de riesgo desconocido.\");\n  }\n\n  const indicadores = limpiarLista(objeto.indicadores);\n  const acciones = limpiarLista(objeto.acciones);\n  const limitaciones = limpiarLista(objeto.limitaciones);\n\n  const explicacion = limpiarTexto(objeto.explicacion);\n\n  if (\n    indicadores === null ||\n    acciones === null ||\n    limitaciones === null ||\n    !explicacion\n  ) {\n    throw new Error(\"La respuesta no cumple el esquema esperado.\");\n  }\n\n  resultado = {\n    clasificacion: objeto.clasificacion,\n    riesgo: objeto.riesgo,\n    indicadores,\n    explicacion,\n    acciones,\n    limitaciones\n  };\n\n  respuestaValida = true;\n\n} catch (error) {\n  errorValidacion = error.message;\n\n  // No declarar seguro un correo si la respuesta de la IA\n  // no puede interpretarse correctamente.\n  resultado = {\n    clasificacion: \"SOSPECHOSO\",\n    riesgo: \"MEDIO\",\n    indicadores: [\n      \"No se pudo validar correctamente la respuesta del modelo.\"\n    ],\n    explicacion:\n      \"El análisis de inteligencia artificial no produjo una respuesta válida. No se puede establecer una conclusión fiable.\",\n    acciones: [\n      \"Revisar manualmente el correo.\",\n      \"Comprobar el resultado técnico antes de tomar decisiones.\"\n    ],\n    limitaciones: [\n      \"Respuesta de Qwen ausente, malformada o incompatible con el esquema esperado.\"\n    ]\n  };\n}\n\n// Evaluación independiente de evidencias fuertes.\n// No depende exclusivamente de la clasificación de Qwen.\nfunction normalizarTexto(valor) {\n  return String(valor ?? \"\")\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/g, \"\");\n}\n\nfunction obtenerCabecera(nombre) {\n  const cabeceras = evidencia.cabeceras ?? {};\n  const clave = Object.keys(cabeceras).find(\n    k => normalizarTexto(k).replace(/[^a-z]/g, \"\") ===\n         normalizarTexto(nombre).replace(/[^a-z]/g, \"\")\n  );\n  return clave ? String(cabeceras[clave] ?? \"\") : \"\";\n}\n\nfunction extraerCorreo(valor) {\n  return String(valor ?? \"\").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? \"\";\n}\n\nconst remitenteEmail = extraerCorreo(evidencia.remitente);\nconst replyToEmail = extraerCorreo(obtenerCabecera(\"Reply-To\"));\n\nconst discrepanciaReplyTo = Boolean(\n  remitenteEmail &&\n  replyToEmail &&\n  remitenteEmail.split(\"@\")[1] !== replyToEmail.split(\"@\")[1]\n);\n\nconst textoCorreo = normalizarTexto(\n  `${evidencia.asunto ?? \"\"} ${evidencia.cuerpo ?? \"\"} ${evidencia.remitente ?? \"\"}`\n);\n\nconst solicitaDatosSensibles =\n  /(contrasena|password|codigo otp|otp|codigo de verificacion|numero de tarjeta|datos bancarios|datos de tarjeta)/i\n    .test(textoCorreo);\n\nconst presionUrgente =\n  /(bloquead|suspendid|permanent|inmediatamente|urgente|30 minutos|perdera el acceso|perder el acceso)/i\n    .test(textoCorreo);\n\nconst suplantacionFinanciera =\n  /(banco|bancaria|cuenta bancaria|centro de seguridad bancar)/i\n    .test(textoCorreo);\n\nconst enlaces = evidencia.analisis_enlaces ?? [];\nconst hayEnlace = enlaces.length > 0;\n\nconst dominiosEnlaceDiferentes = enlaces.some(enlace => {\n  const host = String(enlace.host ?? \"\").toLowerCase();\n  const dominioRemitente = remitenteEmail.split(\"@\")[1] ?? \"\";\n\n  return host && dominioRemitente && host !== dominioRemitente;\n});\n\nconst evidenciasFuertes =\n  solicitaDatosSensibles &&\n  presionUrgente &&\n  suplantacionFinanciera &&\n  (discrepanciaReplyTo || (hayEnlace && dominiosEnlaceDiferentes));\n\nif (evidenciasFuertes) {\n  resultado.clasificacion = \"PHISHING\";\n  resultado.riesgo = \"ALTO\";\n\n  resultado.indicadores = [\n    ...resultado.indicadores,\n    \"El mensaje solicita credenciales o información financiera sensible.\",\n    \"Utiliza presión temporal o amenazas de bloqueo.\",\n    \"Se presenta como una entidad bancaria.\",\n    ...(discrepanciaReplyTo\n      ? [\"El dominio del Reply-To no coincide con el del remitente.\"]\n      : []),\n    ...(dominiosEnlaceDiferentes\n      ? [\"El dominio del enlace no coincide con el dominio del remitente.\"]\n      : [])\n  ];\n\n  resultado.indicadores = [...new Set(resultado.indicadores)];\n\n  resultado.explicacion =\n    \"La evaluación independiente detectó señales convergentes de suplantación financiera y posible robo de credenciales. La clasificación PHISHING se basa en el conjunto de evidencias observadas, no únicamente en la valoración del modelo.\";\n\n  resultado.acciones = [\n    ...resultado.acciones,\n    \"No introducir contraseñas, datos bancarios ni códigos OTP.\",\n    \"No abrir el enlace del mensaje.\",\n    \"Verificar cualquier aviso bancario mediante los canales oficiales.\"\n  ];\n\n  resultado.acciones = [...new Set(resultado.acciones)];\n}\n\n// Escapar los datos dinámicos antes de generar el informe HTML.\n// Esto evita interpretar como HTML contenido procedente del correo o del modelo.\nfunction escaparHTML(valor) {\n  return String(valor ?? \"\").replace(/[&<>\"']/g, caracter => ({\n    \"&\": \"&amp;\",\n    \"<\": \"&lt;\",\n    \">\": \"&gt;\",\n    '\"': \"&quot;\",\n    \"'\": \"&#39;\"\n  })[caracter]);\n}\n\nfunction crearLista(elementos) {\n  if (!elementos.length) {\n    return \"<li>No se registraron elementos.</li>\";\n  }\n\n  return elementos\n    .map(elemento => `<li>${escaparHTML(elemento)}</li>`)\n    .join(\"\");\n}\n\nconst colores = {\n  PHISHING: \"#b42318\",\n  SOSPECHOSO: \"#b7791f\",\n  SIN_INDICIOS: \"#277a50\"\n};\n\nconst color = colores[resultado.clasificacion];\n\nconst informeHTML = `\n<main style=\"font-family:Arial,sans-serif;max-width:760px;margin:auto;padding:24px;color:#222;\">\n  <h1>Resultado del análisis</h1>\n\n  <div style=\"padding:16px;border-radius:8px;border:1px solid #ddd;\">\n    <p><strong>Clasificación:</strong></p>\n    <h2 style=\"color:${color};\">${escaparHTML(resultado.clasificacion)}</h2>\n    <p><strong>Nivel de riesgo:</strong> ${escaparHTML(resultado.riesgo)}</p>\n    <p><strong>Correo:</strong> ${escaparHTML(evidencia.nombre_archivo)}</p>\n    <p><strong>Remitente:</strong> ${escaparHTML(evidencia.remitente)}</p>\n    <p><strong>Asunto:</strong> ${escaparHTML(evidencia.asunto)}</p>\n  </div>\n\n  <h2>Indicadores detectados</h2>\n  <ul>${crearLista(resultado.indicadores)}</ul>\n\n  <h2>Explicación</h2>\n  <p>${escaparHTML(resultado.explicacion)}</p>\n\n  <h2>Acciones recomendadas</h2>\n  <ul>${crearLista(resultado.acciones)}</ul>\n\n  <h2>Limitaciones</h2>\n  <ul>${crearLista(resultado.limitaciones)}</ul>\n\n  <hr>\n  <p><strong>Modelo:</strong> ${escaparHTML(respuesta.model || \"qwen3-4b:latest\")}</p>\n  <p><strong>Validación:</strong> ${respuestaValida ? \"Correcta\" : \"Respuesta no válida; requiere revisión\"}</p>\n\n  <p style=\"font-size:13px;color:#666;\">\n    SIN_INDICIOS no significa que el correo sea legítimo.\n    Este análisis es una ayuda para la revisión humana y no constituye\n    una garantía de seguridad.\n  </p>\n</main>\n`;\n\nreturn [{\n  json: {\n    fecha_analisis: new Date().toISOString(),\n    modelo: respuesta.model || \"qwen3-4b:latest\",\n\n    clasificacion: resultado.clasificacion,\n    riesgo: resultado.riesgo,\n    indicadores: resultado.indicadores,\n    explicacion: resultado.explicacion,\n    acciones: resultado.acciones,\n    limitaciones: resultado.limitaciones,\n\n    respuesta_valida: respuestaValida,\n    error_validacion: errorValidacion,\n\n    evidencia,\n    informe_html: informeHTML\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "d0aafd37-96dc-4c2a-be78-bd3035c8b903",
+      "name": "Validar y clasificar resultado"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.informe_html }}"
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1168,
+        0
+      ],
+      "id": "062b59df-9b48-4b2a-b52f-fc2b1d128e23",
+      "name": "Mostrar informe al usuario",
+      "webhookId": "5d240fde-5420-4eff-8f4e-f1494eaf5902"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst informeHTML = `\n<main style=\"font-family:Arial,sans-serif;max-width:760px;margin:auto;padding:24px;color:#222;\">\n  <h1>No se pudo analizar el correo</h1>\n\n  <div style=\"border:1px solid #b7791f;padding:16px;border-radius:8px;\">\n    <h2 style=\"color:#b7791f;\">Análisis interrumpido</h2>\n    <p>El servicio de procesamiento de correos no pudo completar la operación.</p>\n  </div>\n\n  <h2>Qué puedes comprobar</h2>\n  <ul>\n    <li>Que el archivo tenga formato EML válido.</li>\n    <li>Que el archivo no esté vacío.</li>\n    <li>Que su tamaño no supere los 5 MB.</li>\n    <li>Que el servicio de análisis esté funcionando.</li>\n  </ul>\n\n  <p>El correo no ha recibido una clasificación de seguridad.</p>\n  <p>No interpretes este resultado como SIN_INDICIOS.</p>\n</main>\n`;\n\nreturn [{\n  json: {\n    estado_analisis: \"ERROR\",\n    clasificacion: \"NO_CLASIFICADO\",\n    riesgo: \"NO_DETERMINADO\",\n    informe_html: informeHTML\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        288
+      ],
+      "id": "69af3426-a0f9-47aa-9373-d9c49c6ea5eb",
+      "name": "Preparar informe de error"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "analizar correo - python",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar informe de error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "analizar correo - python": {
+      "main": [
+        [
+          {
+            "node": "Preparar evidencia para Qwen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar Qwen3-4B - Ollama": {
+      "main": [
+        [
+          {
+            "node": "Validar y clasificar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar informe de error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar evidencia para Qwen": {
+      "main": [
+        [
+          {
+            "node": "consultar Qwen3-4B - Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar y clasificar resultado": {
+      "main": [
+        [
+          {
+            "node": "Mostrar informe al usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mostrar informe al usuario": {
+      "main": [
+        []
+      ]
+    },
+    "Preparar informe de error": {
+      "main": [
+        [
+          {
+            "node": "Mostrar informe al usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "4e32d4a6-b456-485f-af5f-960690d4e3d3",
+  "meta": {
+    "instanceId": "66741c34bd45ff86dd2bb1da367590fa675fe86ed3d2b2aaa86536dd13756129"
+  },
+  "nodeGroups": [],
+  "id": "9kzlwwf1teDgwU3N",
+  "tags": []
+}

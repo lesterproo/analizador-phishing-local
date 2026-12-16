@@ -1,0 +1,40 @@
+From: "Centro de Seguridad Bancaria" <alertas@banco-seguro.test>
+To: usuario@ejemplo.test
+Reply-To: recuperacion-cuenta@mailbox.test
+Return-Path: <recuperacion-cuenta@mailbox.test>
+Date: Tue, 15 Dec 2026 10:30:00 -0500
+Message-ID: <alerta-urgente-2026@banco-seguro.test>
+Subject: URGENTE: Su cuenta bancaria sera bloqueada en 30 minutos
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Authentication-Results: mx.ejemplo.test; spf=fail; dkim=fail; dmarc=fail
+Received-SPF: fail (simulado): dominio remitente no autorizado
+
+AVISO CRITICO DE SEGURIDAD
+
+Estimado cliente:
+
+Hemos detectado actividad sospechosa en su cuenta bancaria.
+
+Su cuenta sera BLOQUEADA PERMANENTEMENTE en los proximos 30 minutos
+si no completa inmediatamente el proceso de verificacion.
+
+Para evitar el bloqueo, debe realizar las siguientes acciones:
+
+1. Acceder al siguiente enlace inmediatamente.
+2. Introducir su nombre de usuario y contraseña bancaria.
+3. Confirmar el numero completo de su tarjeta.
+4. Introducir el codigo OTP que recibira por SMS.
+
+CENTRO DE VERIFICACION:
+http://banco-seguro-validacion.test/secure/login?verify=urgent
+
+IMPORTANTE:
+No responda a este correo. Si no completa la verificacion,
+perdera el acceso a su cuenta y a todos sus servicios bancarios.
+
+Departamento de Seguridad
+Banco Seguro - Servicio de Alertas
+
+Este correo es una simulacion educativa de phishing.
+No pertenece a ninguna entidad bancaria real.
